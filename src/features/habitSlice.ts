@@ -1,49 +1,66 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { fetchHabits } from "./habitAPI";
-
-
-
-// 1. Definición de la estructura de un Hábito
+import { fetchHabits, markAsDone } from "./habitAPI";
 type Habit = {
-  _id: string;
-  title: string;
-  description: string;
-  createdAt: string;
-  days: number;
-  lastDone: Date;
-  lastUpdate: Date;
+    _id: string;
+    title: string;
+    description: string;
+    createdAt: string;
+    days: number;
+    lastDone: Date;
+    lastUpdate: Date;
 }
 
-// 2. Definición del estado inicial
 type HabitState = {
-  habits: Habit[];
+    habits: Habit[],
+    status: Record<string, "idle" | "loading" | "success" | "failed">,
+    error: Record<string, string | null>;
 }
 
 const initialState: HabitState = {
-  habits: []
+    habits: [],
+    status: {},
+    error: {},
 }
-
-// 3. Función asíncrona para traer los datos (Thunk)
+type markAsDoneThunkParmas = {
+    habitId: string, 
+}
 export const fetchHabitsThunk = createAsyncThunk("habit/fetchHabits", async () => {
-  return await fetchHabits();
+    return await fetchHabits();
 });
 
-// 4. Configuración del Slice (Lógica de Redux)
-const habitSlice = createSlice({
-  name: "habits",
-  initialState,
-  reducers: {
-    addHabits: (state, action) => {
-      state.habits = action.payload;
+export const markAsDoneThunk = createAsyncThunk("habit/markAsDone", async ({habitId}:markAsDoneThunkParmas, { rejectWithValue }) => {
+    
+    const responseJson = await markAsDone(habitId);
+    console.log(responseJson);
+    if (responseJson.message.toString() === "Habit marked as done") {
+        return ("Habito marcado como hecho");
+    }else if(responseJson.message.toString() === "Habit restarted"){
+        return rejectWithValue(responseJson.message);
+    }else{
+        return rejectWithValue("Failed to mark habit as done");
     }
-  },
-  extraReducers: (builder) => {
-    builder.addCase(fetchHabitsThunk.fulfilled, (state, action) => {
-      state.habits = action.payload;
-    })
-  }
+    
+});
+const habitSlice = createSlice({
+    name: "habits",
+    initialState,
+    reducers: {
+        addHabits: (state, action) => {
+            state.habits = action.payload;
+        }
+    },
+    extraReducers: (builder) => {
+        builder.addCase(fetchHabitsThunk.fulfilled, (state, action) => {
+            state.habits = action.payload;
+        }).addCase(markAsDoneThunk.fulfilled, (state, action) => {
+            state.status[action.meta.arg.habitId] = "success";
+            state.error[action.meta.arg.habitId] = null;
+        }).addCase(markAsDoneThunk.rejected, (state, action) => {  
+            state.status[action.meta.arg.habitId] = "failed";
+            state.error[action.meta.arg.habitId] = action.payload as string;
+        })
+    }
 });
 
-// 5. Exportación de las acciones y el reducer
-export const { addHabits } = habitSlice.actions;
+export const { addHabits} = habitSlice.actions;
 export default habitSlice.reducer;

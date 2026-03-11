@@ -1,30 +1,47 @@
+
+import { useSelector, useDispatch } from 'react-redux';
+import { markAsDoneThunk } from './features/habitSlice';
+import type { RootState, AppDispatch } from "./features/store";
+
 type Habit = {
-  _id: string;
-  title: string;
-  description: string;
-  createdAt: string;
-  days: number;
-  lastDone: Date;
-  lastUpdate: Date;
+    _id: string;
+    title: string;
+    description: string;
+    createdAt: string;
+    days: number;
+    lastDone: Date;
+    lastUpdate: Date;
 }
 
 type HabitsProps = {
-  habits: Habit[];
+    habits: Habit[];    
 }
-
+const handleMarkAsDone = (habitId: string, dispatch: AppDispatch) => {
+    dispatch(markAsDoneThunk({ habitId }));
+}
+const calculateProgress = (days: number): number => {
+    return Math.min((days / 66) * 100, 100);
+};
 export default function Habits({habits}: HabitsProps) {
-  return (
-    <div className="bg-white p-8 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-gray-50">
-      <h1 className="text-2xl font-bold mb-4 text-blue">Habits</h1>
-      <ul className="space-y-4">
-        {habits.map((habit: Habit) => (
-          <li className="flex items-center justify-between" key={habit._id}>
-            <span className="text-blue">{habit.title}</span>
-            <progress className="w-24" value="50" max="100"></progress>
-            <button className="bg-black-500 hover:bg-black-700 text-black font-bold py-2 px-4 rounded">Hecho</button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+    const dispatch = useDispatch<AppDispatch>();
+    const { status, error } = useSelector((state: RootState) => state.habits);
+    return (
+        <div className="w-full max-w-md p-4 bg-white rounded-lg shadow-md mt-8">
+            <h1 className="text-2xl font-bold mb-4 text-black">Habits</h1>
+            <ul className="space-y-4">
+            {habits.map((habit:Habit) => (
+                     <li className="flex items-center justify-between" key={habit._id}>
+                        <span className="text-black">{habit.title} </span>
+                        <progress className="w-24" value={calculateProgress(habit.days)} max="100"></progress>
+                                <button className="px-2 py-1 text-sm text-black bg-blue-500 rounded" 
+                                    onClick={() => handleMarkAsDone(habit._id, dispatch)}>
+                                    {status[habit._id] === "loading" ? "Processing" : "Mark as Done"}
+                                </button>
+                                {status[habit._id] === "failed" && <span className="text-red-500">{error[habit._id]}</span>}
+                                {status[habit._id] === "success" && <span className="text-green-500">Already marked as done!</span>}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
 }
